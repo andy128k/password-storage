@@ -1,4 +1,6 @@
+mod cbor;
 mod crypto_container;
+mod crypto_container_v2;
 mod file_header;
 mod utils;
 mod xml;
@@ -10,18 +12,21 @@ use std::io::{Read, Write};
 
 enum CryptoContainer {
     Aes256,
+    XChaCha20Poly1305,
 }
 
 impl CryptoContainer {
     fn decrypt(&self, source: &mut dyn Read, password: &str) -> Result<Vec<u8>> {
         match self {
             Self::Aes256 => crypto_container::decrypt(source, password),
+            Self::XChaCha20Poly1305 => crypto_container_v2::decrypt(source, password),
         }
     }
 
     fn encrypt(&self, writer: &mut dyn Write, data: &[u8], password: &str) -> Result<()> {
         match self {
             Self::Aes256 => crypto_container::encrypt(writer, data, password),
+            Self::XChaCha20Poly1305 => crypto_container_v2::encrypt(writer, data, password),
         }
     }
 }
@@ -29,18 +34,21 @@ impl CryptoContainer {
 #[derive(Debug)]
 pub enum SerializationFormat {
     Xml,
+    Cbor,
 }
 
 impl SerializationFormat {
     fn deserialize(&self, data: &[u8]) -> Result<RecordTree> {
         match self {
             Self::Xml => xml::record_tree_from_xml(data),
+            Self::Cbor => cbor::record_tree_from_cbor(data),
         }
     }
 
     fn serialize(&self, tree: &RecordTree, app_version: Version) -> Result<Vec<u8>> {
         match self {
             Self::Xml => xml::record_tree_to_xml(tree, app_version),
+            Self::Cbor => cbor::record_tree_to_cbor(tree),
         }
     }
 }
@@ -48,6 +56,10 @@ impl SerializationFormat {
 fn version_impl(version: u8) -> Option<(CryptoContainer, SerializationFormat)> {
     match version {
         1 => Some((CryptoContainer::Aes256, SerializationFormat::Xml)),
+        2 => Some((
+            CryptoContainer::XChaCha20Poly1305,
+            SerializationFormat::Cbor,
+        )),
         _ => None,
     }
 }
