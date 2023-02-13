@@ -1,4 +1,5 @@
 use crate::utils::algorithm::all_equal_by_key;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +34,7 @@ impl Field {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub struct RecordType {
     pub name: &'static str,
     pub title: &'static str,
@@ -46,7 +47,7 @@ pub struct RecordType {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
-    pub record_type: &'static RecordType,
+    pub record_type: Cow<'static, RecordType>,
     pub values: HashMap<String, String>,
 }
 
@@ -241,12 +242,12 @@ impl RecordType {
     }
 
     pub fn new_record(&'static self) -> Record {
-        Record::new(self)
+        Record::new(Cow::Borrowed(self))
     }
 }
 
 impl Record {
-    pub fn new(record_type: &'static RecordType) -> Self {
+    pub fn new(record_type: Cow<'static, RecordType>) -> Self {
         let mut values = HashMap::new();
         for field in record_type.fields {
             values.insert(field.name.to_owned(), String::new());
@@ -319,10 +320,10 @@ impl Record {
     }
 
     pub fn join_entries(records: &[Record]) -> Record {
-        let record_type = if let Some(record) = all_equal_by_key(records, |r| r.record_type) {
-            record.record_type
+        let record_type = if let Some(record) = all_equal_by_key(records, |r| &r.record_type) {
+            record.record_type.clone()
         } else {
-            &RECORD_TYPE_GENERIC
+            Cow::Borrowed(&RECORD_TYPE_GENERIC)
         };
         let name = if let Some(record) = all_equal_by_key(records, |r| r.name()) {
             record.name()
@@ -334,7 +335,7 @@ impl Record {
                 .join(" and ")
         };
 
-        let mut result = record_type.new_record();
+        let mut result = Self::new(record_type);
         for record in records.iter() {
             result.join(record);
         }
@@ -344,16 +345,12 @@ impl Record {
 
     pub fn join(&mut self, record: &Record) {
         let mut unmapped = Vec::new();
+        let dst_fields = self.record_type.fields;
         for src_field in record.record_type.fields {
             if src_field.name != FIELD_NAME.name && src_field.name != FIELD_DESCRIPTION.name {
                 let value = record.get_field(src_field);
                 if !value.is_empty() {
-                    if let Some(dst_field) = self
-                        .record_type
-                        .fields
-                        .iter()
-                        .find(|f| f.name == src_field.name)
-                    {
+                    if let Some(dst_field) = dst_fields.iter().find(|f| f.name == src_field.name) {
                         let dst_value = self.get_field(dst_field);
                         if dst_value.is_empty() {
                             self.set_field(dst_field, value);

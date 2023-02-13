@@ -2,6 +2,7 @@ use super::record_form::RecordForm;
 use crate::model::record::{FIELD_NAME, RECORD_TYPES, Record, RecordType};
 use crate::ui::record_type_popover::RecordTypePopoverBuilder;
 use gtk::{glib, prelude::*, subclass::prelude::*};
+use std::borrow::Cow;
 use std::cell::RefCell;
 
 mod imp {
@@ -101,12 +102,12 @@ mod imp {
     impl WidgetImpl for RecordWidget {}
 
     impl RecordWidget {
-        fn set_record_type(&self, record_type: &'static RecordType) {
+        fn set_record_type(&self, record_type: Cow<'static, RecordType>) {
             if self
                 .form
                 .borrow()
                 .as_ref()
-                .is_some_and(|form| form.record_type() == record_type)
+                .is_some_and(|form| form.record_type() == record_type.as_ref())
             {
                 return;
             }
@@ -116,7 +117,7 @@ mod imp {
             if !record_type.is_group {
                 let convert_to_types = RECORD_TYPES
                     .iter()
-                    .filter(|rt| !rt.is_group && **rt != record_type)
+                    .filter(|rt| !rt.is_group && **rt != record_type.as_ref())
                     .cloned()
                     .collect::<Vec<_>>();
 
@@ -166,7 +167,7 @@ mod imp {
         }
 
         pub fn set_record(&self, record: &Record) {
-            self.set_record_type(record.record_type);
+            self.set_record_type(record.record_type.clone());
 
             let has_url = record.url().is_some();
             self.open_button.set_visible(has_url);

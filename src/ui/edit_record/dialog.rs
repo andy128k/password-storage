@@ -10,10 +10,11 @@ use crate::ui::forms::multiline::*;
 use crate::ui::password_editor::PasswordEditor;
 use crate::ui::record_type_popover::RecordTypePopoverBuilder;
 use gtk::{glib, prelude::*};
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-fn record_to_vec(record_type: &'static RecordType, record: &Record) -> Vec<String> {
+fn record_to_vec(record_type: &RecordType, record: &Record) -> Vec<String> {
     let mut values = Vec::new();
     for field in record_type.fields {
         values.push(record.get_field(field).to_string());
@@ -21,8 +22,8 @@ fn record_to_vec(record_type: &'static RecordType, record: &Record) -> Vec<Strin
     values
 }
 
-fn vec_to_record(record_type: &'static RecordType, values: &[String]) -> Record {
-    let mut record = record_type.new_record();
+fn vec_to_record(record_type: Cow<'static, RecordType>, values: &[String]) -> Record {
+    let mut record = Record::new(record_type.clone());
     for (field, value) in record_type.fields.iter().zip(values.iter()) {
         record.set_field(field, value);
     }
@@ -30,12 +31,12 @@ fn vec_to_record(record_type: &'static RecordType, values: &[String]) -> Record 
 }
 
 struct RecordForm {
-    record_type: &'static RecordType,
+    record_type: Cow<'static, RecordType>,
     form: Form,
 }
 
 impl RecordForm {
-    fn new(record_type: &'static RecordType, names: &[String]) -> Self {
+    fn new(record_type: Cow<'static, RecordType>, names: &[String]) -> Self {
         let mut form = Form::new();
         for field in record_type.fields {
             let fw: Box<dyn FormWidget<String>> = match field.field_type {
@@ -60,21 +61,21 @@ impl FormWidget<Record> for RecordForm {
     fn get_value(&self) -> Option<Record> {
         self.form
             .get_value()
-            .map(|vec| vec_to_record(self.record_type, &vec))
+            .map(|vec| vec_to_record(self.record_type.clone(), &vec))
     }
 
     fn set_value(&self, value: Option<&Record>) {
         self.form.set_value(
             value
-                .map(|record| record_to_vec(self.record_type, record))
+                .map(|record| record_to_vec(&self.record_type, record))
                 .as_ref(),
         );
     }
 
     fn connect_changed(&mut self, callback: Box<dyn Fn(Option<&Record>)>) {
-        let record_type = self.record_type;
+        let record_type = self.record_type.clone();
         self.form.connect_changed(Box::new(move |values| {
-            let record = values.map(|vec| vec_to_record(record_type, vec));
+            let record = values.map(|vec| vec_to_record(record_type.clone(), vec));
             callback(record.as_ref());
         }));
     }
@@ -160,8 +161,8 @@ impl RecordWidget {
         widget
     }
 
-    fn set_record_type(&self, record_type: &'static RecordType) {
-        if self.get_record_type() == Some(record_type) {
+    fn set_record_type(&self, record_type: Cow<'static, RecordType>) {
+        if self.get_record_type().as_ref() == Some(&record_type) {
             return;
         }
 
@@ -170,7 +171,7 @@ impl RecordWidget {
         if !record_type.is_group {
             let convert_to_types = RECORD_TYPES
                 .iter()
-                .filter(|rt| !rt.is_group && **rt != record_type)
+                .filter(|rt| !rt.is_group && ***rt != *record_type)
                 .cloned()
                 .collect::<Vec<_>>();
 
@@ -210,8 +211,12 @@ impl RecordWidget {
         self.0.grid.set_focus_child(Some(&form_widget));
     }
 
-    fn get_record_type(&self) -> Option<&'static RecordType> {
-        self.0.form.borrow().as_ref().map(|form| form.record_type)
+    fn get_record_type(&self) -> Option<Cow<'static, RecordType>> {
+        self.0
+            .form
+            .borrow()
+            .as_ref()
+            .map(|form| form.record_type.clone())
     }
 
     fn convert_to(&self, dest_record_type: &'static RecordType) {
@@ -245,7 +250,7 @@ impl FormWidget<Record> for RecordWidget {
 
     fn set_value(&self, value: Option<&Record>) {
         if let Some(value) = value {
-            self.set_record_type(value.record_type);
+            self.set_record_type(value.record_type.clone());
             let has_url = value.url().is_some();
             self.0.open_button.set_visible(has_url);
         }

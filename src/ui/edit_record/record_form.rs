@@ -1,5 +1,6 @@
 use crate::model::record::{Field, FieldType, Record, RecordType};
 use gtk::{glib, prelude::*, subclass::prelude::*};
+use std::borrow::Cow;
 
 mod imp {
     use super::*;
@@ -18,7 +19,7 @@ mod imp {
 
     pub struct RecordForm {
         grid: gtk::Grid,
-        pub record_type: OnceCell<&'static RecordType>,
+        pub record_type: OnceCell<Cow<'static, RecordType>>,
         entries: OnceCell<Vec<FormEntry>>,
     }
 
@@ -63,9 +64,7 @@ mod imp {
     impl WidgetImpl for RecordForm {}
 
     impl RecordForm {
-        pub fn init(&self, record_type: &'static RecordType, names: &[String]) {
-            self.record_type.set(record_type).unwrap();
-
+        pub fn init(&self, record_type: Cow<'static, RecordType>, names: &[String]) {
             let mut entries: Vec<FormEntry> = Vec::new();
             for (index, field) in record_type.fields.iter().enumerate() {
                 let mut widget: Box<dyn FormWidget<String>> = match field.field_type {
@@ -95,11 +94,12 @@ mod imp {
 
                 entries.push(FormEntry { field, widget });
             }
+            self.record_type.set(record_type).unwrap();
             self.entries.set(entries).ok().unwrap();
         }
 
         pub fn record(&self) -> Record {
-            let mut record = self.record_type.get().unwrap().new_record();
+            let mut record = Record::new(self.record_type.get().unwrap().clone());
             for &FormEntry { field, ref widget } in self.entries.get().unwrap().iter() {
                 if let Some(value) = widget.get_value() {
                     record.set_field(field, &value);
@@ -129,13 +129,13 @@ glib::wrapper! {
 }
 
 impl RecordForm {
-    pub fn new(record_type: &'static RecordType, names: &[String]) -> Self {
+    pub fn new(record_type: Cow<'static, RecordType>, names: &[String]) -> Self {
         let obj: Self = glib::Object::builder().build();
         obj.imp().init(record_type, names);
         obj
     }
 
-    pub fn record_type(&self) -> &'static RecordType {
+    pub fn record_type(&self) -> &RecordType {
         self.imp().record_type.get().unwrap()
     }
 
