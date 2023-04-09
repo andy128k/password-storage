@@ -6,6 +6,8 @@ use crate::utils::string::StringExt;
 use crate::utils::style::StaticCssExt;
 use gtk::{glib, prelude::*};
 
+use super::forms::base::PSFormWidget;
+
 pub struct PasswordEditor {
     container: gtk::Grid,
     entry: gtk::Entry,
@@ -53,6 +55,8 @@ impl Default for PasswordEditor {
                 let strength = get_value(e)
                     .map(|text| password_entropy(&AsciiClassifier, text.as_bytes()).into());
                 level.set_strength(strength);
+                let fw: &PSFormWidget = level.upcast_ref::<PSFormWidget>();
+                // let _v = level.property::<glib::Object>("form-value");
             }
         ));
 

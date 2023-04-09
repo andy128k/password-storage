@@ -1,3 +1,4 @@
+use super::forms::base::PSFormWidget;
 use crate::entropy::PasswordStrength;
 use crate::utils::style::StaticCssExt;
 use gtk::{glib, prelude::*, subclass::prelude::*};
@@ -70,7 +71,7 @@ mod imp {
 glib::wrapper! {
     pub struct PasswordStrengthBar(ObjectSubclass<imp::PasswordStrengthBar>)
         @extends gtk::Widget,
-        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, PSFormWidget;
 }
 
 impl Default for PasswordStrengthBar {
