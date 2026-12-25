@@ -11,13 +11,13 @@ jobs:
 
     steps:
       - name: Install dependencies
-        run: C:\msys64\usr\bin\pacman --noconfirm -S mingw-w64-x86_64-gtk4 mingw-w64-x86_64-pkgconf mingw-w64-x86_64-gcc
+        run: C:\msys64\usr\bin\pacman --noconfirm -S mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-gcc
       - name: Set PATH
         shell: bash
         run: |
-          echo "C:\msys64\mingw64\include" >> $GITHUB_PATH
-          echo "C:\msys64\mingw64\bin" >> $GITHUB_PATH
-          echo "C:\msys64\mingw64\lib" >> $GITHUB_PATH
+          echo "C:\msys64\ucrt64\include" >> $GITHUB_PATH
+          echo "C:\msys64\ucrt64\bin" >> $GITHUB_PATH
+          echo "C:\msys64\ucrt64\lib" >> $GITHUB_PATH
 
       - uses: dtolnay/rust-toolchain@stable
         with:
