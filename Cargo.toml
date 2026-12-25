@@ -17,7 +17,7 @@ aes = "0.9"
 cbc = { version = "0.2", features = ["block-padding"] }
 deflate = "1"
 inflate = "0.4"
-quick-xml = "0.42"
+quick-xml = "0.43"
 
 toml = "1"
 serde = { version = "1", features = ["derive"] }
@@ -27,7 +27,7 @@ awesome-glib = "0.7"
 awesome-gtk = "0.7"
 
 clap = { version = "4.5.4", features = ["derive"] }
-rpassword = "7.5.4"
+rpassword = "8"
 
 [build-dependencies]
 glib-build-tools = "0.22"
